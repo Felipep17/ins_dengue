@@ -1,0 +1,19 @@
+# datos (se regeneran con el pipeline; nunca al repo)
+data/
+*.parquet
+*.nc
+# credenciales
+.env
+.cdsapirc
+.netrc
+# entorno
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+logs/
+*.log
+.DS_Store
+Thumbs.db
