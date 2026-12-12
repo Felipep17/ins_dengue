@@ -1,0 +1,27 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get install -y graphviz
+      - run: uv sync --frozen
+      - run: uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
+      - run: uv run ins-dengue docs --check
+      - run: uv run pytest
+  postgis:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:17-3.5
+        env: {POSTGRES_DB: dengue, POSTGRES_USER: dengue, POSTGRES_PASSWORD: dengue}
+        ports: ["5434:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run pytest -m postgres
+        env: {POSTGRES_PASSWORD: dengue}
