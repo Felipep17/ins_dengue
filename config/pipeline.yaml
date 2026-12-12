@@ -1,0 +1,65 @@
+# Configuración del pipeline. Rutas relativas a la raíz del repo. Credenciales: solo en .env.
+# Las URL de las fuentes oficiales cambian de vez en cuando: si una descarga falla con 404,
+# actualiza la URL aquí (está documentada en docs/DOCUMENTACION.md §2).
+
+data_root: data
+
+sivigila:
+  years: [2007, 2025]
+  # Microdatos públicos del Portal SIVIGILA (Buscador → Microdatos). {year} y {event} se rellenan.
+  url_template: "https://portalsivigila.ins.gov.co/Microdatos/Datos_{year}_{event}.xlsx"
+  events:
+    210: dengue
+    220: dengue_grave
+    580: mortalidad_dengue
+  geography: residencia        # residencia | ocurrencia (para casos_semanales)
+  week: notificacion           # notificacion | sintomas
+
+dane_population:
+  # Proyecciones municipales por área (cabecera / centros poblados y rural disperso), 2005-2042 (CNPV 2018).
+  urls:
+    # https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion
+    - "https://www.dane.gov.co/files/censo2018/proyecciones-de-poblacion/Municipal/DCD-area-proypoblacion-Mun-2005-2017_VP.xlsx"
+    - "https://www.dane.gov.co/files/censo2018/proyecciones-de-poblacion/Municipal/PPED-AreaMun-2018-2042_VP.xlsx"
+
+mgn:
+  # Marco Geoestadístico Nacional, nivel municipio (shapefile o GeoPackage en zip).
+  url: "https://geoportal.dane.gov.co/descargas/mgn_2024/MGN2024_MPIO_POLITICO.zip"
+
+cnpv:
+  # Necesidades Básicas Insatisfechas por municipio, CNPV 2018.
+  url: "https://www.dane.gov.co/files/censo2018/informacion-tecnica/CNPV-2018-NBI.xlsx"
+
+enso:
+  weekly_sst: "https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for"
+  oni: "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
+  mei_v2: "https://psl.noaa.gov/enso/mei/data/meiv2.data"
+
+climate:
+  start_year: 2007
+  end_year: 2026
+  # Extent de Colombia (incluye San Andrés y Providencia): lon_min, lat_min, lon_max, lat_max
+  bbox: [-82.0, -4.3, -66.8, 13.5]
+  raw: data/raw/clima            # NetCDF diarios por fuente y año (recortados al extent)
+  sources:
+    imerg:
+      res: 0.1
+      provider: "GPM IMERG V07 (semihorario, vía Google Earth Engine NASA/GPM_L3/IMERG_V07) sumado al día local"
+      backend: gee                     # gee (credenciales de Earth Engine) | earthdata (cuenta NASA, GPM_3IMERGDF)
+      gee_collection: NASA/GPM_L3/IMERG_V07
+      gee_project: ee-palominoandres   # proyecto de Google Cloud registrado en Earth Engine (GEE_PROJECT en .env lo reemplaza)
+      utc_offset_hours: -5
+      variables:
+        precipitation: {column: precip_mm, agg: sum, unit: mm}
+    agera5:
+      res: 0.1
+      provider: "Copernicus CDS — sis-agrometeorological-indicators v2.0"
+      variables:
+        temp_mean_2m: {column: temp_media_c, agg: mean, unit: "°C"}
+        temp_max_2m: {column: temp_max_c, agg: mean, unit: "°C"}
+        temp_min_2m: {column: temp_min_c, agg: mean, unit: "°C"}
+        dewpoint_temp_2m: {column: punto_rocio_c, agg: mean, unit: "°C"}
+        relative_humidity_2m_max: {column: hr_max_pct, agg: mean, unit: "%"}
+        relative_humidity_2m_min: {column: hr_min_pct, agg: mean, unit: "%"}
+        vapour_pressure_deficit_tmax: {column: vpd_hpa, agg: mean, unit: hPa}
+        reference_evapotranspiration: {column: et0_mm, agg: sum, unit: mm}
