@@ -1,0 +1,7 @@
+{
+  "name": "ins_dengue",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "pipeline",
+  "workspaceFolder": "/app",
+  "customizations": {"vscode": {"extensions": ["ms-python.python", "charliermarsh.ruff"]}}
+}
