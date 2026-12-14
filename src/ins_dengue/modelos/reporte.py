@@ -35,6 +35,7 @@ NOMBRES = {
     "random_forest": "Random Forest",
     "mlp": "MLP",
     "lstm": "LSTM",
+    "pls2": "PLS2 (4 horizontes)",
     "ensamble": "Ensamble (top 3)",
 }
 GRIS = "#9AA0A6"
@@ -60,7 +61,10 @@ def _estilo():
 
 
 def ultima_corrida(base: Path) -> Path:
-    cs = sorted((p for p in (base / "corridas").iterdir() if p.is_dir() and not p.name.startswith("rapida_")), key=lambda p: p.name)
+    cs = sorted(
+        (p for p in (base / "corridas").iterdir() if p.is_dir() and not p.name.startswith("rapida_")),
+        key=lambda p: p.name,
+    )
     return cs[-1]
 
 
@@ -102,7 +106,9 @@ def ensamble(d: pd.DataFrame, metas: dict, cfg: dict) -> tuple[pd.DataFrame, dic
         )
         med = med[med.n == len(sel)].drop(columns="n")
         aj = med[med.esquema == "ajuste"]
-        conf = Conformal(cfg["intervalos"]["niveles"], int(cfg["intervalos"]["tramos"])).ajustar(aj.y.to_numpy(), aj.yhat.to_numpy())
+        conf = Conformal(cfg["intervalos"]["niveles"], int(cfg["intervalos"]["tramos"])).ajustar(
+            aj.y.to_numpy(), aj.yhat.to_numpy()
+        )
         it = conf.intervalos(med.yhat.to_numpy())
         for c in it.columns:
             med[c] = it[c].to_numpy()
@@ -113,7 +119,9 @@ def ensamble(d: pd.DataFrame, metas: dict, cfg: dict) -> tuple[pd.DataFrame, dic
 
 def tabla_metricas(d: pd.DataFrame) -> pd.DataFrame:
     filas = []
-    for (niv, m, h, esq), g in d[d.esquema.isin(["ajuste", "origen", "llto"])].groupby(["nivel", "modelo", "h", "esquema"]):
+    for (niv, m, h, esq), g in d[d.esquema.isin(["ajuste", "origen", "llto"])].groupby(
+        ["nivel", "modelo", "h", "esquema"]
+    ):
         v, n = mape(g.y.to_numpy(), g.yhat.to_numpy(), g.casos.to_numpy())
         f = {"nivel": niv, "modelo": m, "h": h, "esquema": esq, "anio": "todos", "mape": v, "n": n}
         if "lo80" in g:
@@ -227,7 +235,9 @@ def fig_rango(t, ruta):
 
 
 def fig_por_anio(t, niv, ruta):
-    s = t[(t.nivel == niv) & (t.esquema == "origen") & (t.anio != "todos") & (t.h == 1) & (t.modelo != "lightgbm_lonlat")]
+    s = t[
+        (t.nivel == niv) & (t.esquema == "origen") & (t.anio != "todos") & (t.h == 1) & (t.modelo != "lightgbm_lonlat")
+    ]
     orden = _orden_modelos(t, niv)
     fig, ax = plt.subplots(figsize=(8.5, 4.4))
     anios = sorted(s.anio.unique())
@@ -268,8 +278,14 @@ def fig_mapas_mejor(d, raiz, niv, ruta_err, ruta_mod, h=1):
     g = _geo(raiz, niv).merge(mejor, on="unidad", how="left")
     if ruta_err:
         fig, ax = plt.subplots(figsize=(6, 7))
-        g.plot(column=g.ape.clip(upper=150), cmap="magma_r", legend=True, ax=ax, missing_kwds={"color": "#EEE"},
-               legend_kwds={"label": "MAPE (%) del mejor modelo", "shrink": 0.6})
+        g.plot(
+            column=g.ape.clip(upper=150),
+            cmap="magma_r",
+            legend=True,
+            ax=ax,
+            missing_kwds={"color": "#EEE"},
+            legend_kwds={"label": "MAPE (%) del mejor modelo", "shrink": 0.6},
+        )
         ax.set_axis_off()
         ax.set_title(f"{NIV[niv]}: dónde se pronostica mejor (h = {h})")
         fig.savefig(ruta_err)
@@ -277,7 +293,12 @@ def fig_mapas_mejor(d, raiz, niv, ruta_err, ruta_mod, h=1):
     fig, ax = plt.subplots(figsize=(6, 7))
     mods = sorted(mejor.modelo.unique())
     cmap = {m: (GRIS if m in REFERENCIAS else PALETA[i % len(PALETA)]) for i, m in enumerate(mods)}
-    g.plot(color=[cmap.get(m, "#EEE") if isinstance(m, str) else "#EEE" for m in g.modelo], ax=ax, lw=0.1, edgecolor="white")
+    g.plot(
+        color=[cmap.get(m, "#EEE") if isinstance(m, str) else "#EEE" for m in g.modelo],
+        ax=ax,
+        lw=0.1,
+        edgecolor="white",
+    )
     for m in mods:
         ax.scatter([], [], color=cmap[m], label=f"{NOMBRES.get(m, m)} ({(mejor.modelo == m).sum()})", s=40)
     ax.legend(loc="lower left", fontsize=7)
@@ -307,7 +328,11 @@ def fig_obs_pred(d, paneles, ruta, h=1, top=6):
     for ax in axs[-1]:
         ax.set_xticks(marcas, [str(anios[i]) for i in marcas])
     axs[0, 0].legend(loc="upper left", fontsize=8)
-    fig.suptitle("Observado y pronosticado (h = 1) en los departamentos con más casos, con intervalos del 80 % y 95 %", x=0.01, ha="left")
+    fig.suptitle(
+        "Observado y pronosticado (h = 1) en los departamentos con más casos, con intervalos del 80 % y 95 %",
+        x=0.01,
+        ha="left",
+    )
     fig.tight_layout()
     fig.savefig(ruta)
     plt.close(fig)
@@ -385,7 +410,9 @@ def fig_coef(carpeta, niv, ruta, h=1):
             continue
         ok = True
         y = np.arange(len(t)) + (j - 0.5) * 0.3
-        ax.errorbar(t.razon, y, xerr=[t.razon - t.ic_lo, t.ic_hi - t.razon], fmt="o", color=c, ms=4, capsize=2, label=NOMBRES[m])
+        ax.errorbar(
+            t.razon, y, xerr=[t.razon - t.ic_lo, t.ic_hi - t.razon], fmt="o", color=c, ms=4, capsize=2, label=NOMBRES[m]
+        )
         etq = [ETIQUETAS.get(v, v) for v in t.variable]
     if not ok:
         plt.close(fig)
@@ -411,12 +438,23 @@ def fig_gtwr_car(carpeta, raiz, ruta, h=1):
     ub = pd.read_parquet(u)
     fig, axs = plt.subplots(1, 3, figsize=(14, 6))
     gg = g.merge(ub, on="unidad", how="left")
-    gg.plot(column="u", cmap="RdBu_r", ax=axs[0], legend=True, legend_kwds={"shrink": 0.5}, missing_kwds={"color": "#EEE"})
+    gg.plot(
+        column="u", cmap="RdBu_r", ax=axs[0], legend=True, legend_kwds={"shrink": 0.5}, missing_kwds={"color": "#EEE"}
+    )
     axs[0].set_title("Riesgo basal u_i (CAR de Leroux)")
     for ax, v in zip(axs[1:], ["temp_media_8s", "precip_acum_8s"], strict=True):
         gg = g.merge(bl[["unidad", v]], on="unidad", how="left")
         lim = np.nanquantile(np.abs(gg[v]), 0.95)
-        gg.plot(column=v, cmap="RdBu_r", vmin=-lim, vmax=lim, ax=ax, legend=True, legend_kwds={"shrink": 0.5}, missing_kwds={"color": "#EEE"})
+        gg.plot(
+            column=v,
+            cmap="RdBu_r",
+            vmin=-lim,
+            vmax=lim,
+            ax=ax,
+            legend=True,
+            legend_kwds={"shrink": 0.5},
+            missing_kwds={"color": "#EEE"},
+        )
         ax.set_title(f"GTWR: efecto local de {ETIQUETAS[v]}")
     for ax in axs:
         ax.set_axis_off()
@@ -433,8 +471,16 @@ def fig_pronostico(d, raiz, paneles, ruta_mapa, ruta_dpto):
         vmax = np.nanquantile(m.yhat, 0.98)
         for ax, h in zip(axs, [1, 2, 3, 4], strict=True):
             gg = g.merge(m[m.h == h][["unidad", "yhat"]], on="unidad", how="left")
-            gg.plot(column="yhat", cmap="YlOrRd", vmin=0, vmax=vmax, ax=ax, legend=h == 4,
-                    legend_kwds={"label": "tasa EB /100 000", "shrink": 0.6}, missing_kwds={"color": "#EEE"})
+            gg.plot(
+                column="yhat",
+                cmap="YlOrRd",
+                vmin=0,
+                vmax=vmax,
+                ax=ax,
+                legend=h == 4,
+                legend_kwds={"label": "tasa EB /100 000", "shrink": 0.6},
+                missing_kwds={"color": "#EEE"},
+            )
             ax.set_title(f"2026-S0{h}")
             ax.set_axis_off()
         fig.suptitle("Pronóstico municipal de la tasa EB (ensamble), semanas 1 a 4 de 2026", x=0.01, ha="left")
@@ -448,7 +494,9 @@ def fig_pronostico(d, raiz, paneles, ruta_mapa, ruta_dpto):
     for j, h in enumerate([1, 2, 3, 4]):
         g = dp[dp.h == h].set_index("departamento").reindex(top)
         y = np.arange(len(top)) + (j - 1.5) * 0.2
-        ax.errorbar(g.yhat, y, xerr=[g.yhat - g.lo95, g.hi95 - g.yhat], fmt="o", ms=3, lw=0.8, color=PALETA[j], label=f"S0{h}")
+        ax.errorbar(
+            g.yhat, y, xerr=[g.yhat - g.lo95, g.hi95 - g.yhat], fmt="o", ms=3, lw=0.8, color=PALETA[j], label=f"S0{h}"
+        )
     ax.set_yticks(np.arange(len(top)), top)
     ax.invert_yaxis()
     ax.set_xlabel("tasa EB pronosticada por 100 000 (IC 95 %)")
@@ -487,7 +535,9 @@ def main(argv=None):
     for niv in d.nivel.unique():
         fig_mape_horizonte(t, niv, fig / f"mod_mape_horizonte_{niv}.png")
         fig_por_anio(t, niv, fig / f"mod_mape_anio_{niv}.png")
-        reparto1 = fig_mapas_mejor(d, raiz, niv, fig / f"mod_mapa_error_{niv}.png", fig / f"mod_mapa_mejor_{niv}_h1.png", 1)
+        reparto1 = fig_mapas_mejor(
+            d, raiz, niv, fig / f"mod_mapa_error_{niv}.png", fig / f"mod_mapa_mejor_{niv}_h1.png", 1
+        )
         reparto4 = fig_mapas_mejor(d, raiz, niv, None, fig / f"mod_mapa_mejor_{niv}_h4.png", 4)
         fig_importancia(carpeta, niv, fig / f"mod_permutacion_{niv}.png")
         fig_shap(carpeta, niv, fig / f"mod_shap_{niv}.png")
@@ -501,7 +551,9 @@ def main(argv=None):
             "mape_origen": {m: {int(h): float(v) for h, v in r.items()} for m, r in piv.iterrows()},
             "mape_llto_h1": ll.to_dict(),
             "mejor_h1": piv.index[0],
-            "mejora_vs_persistencia_h1": float(s[(s.h == 1) & (s.modelo == piv.index[0])].mejora_vs_persistencia_pct.iloc[0]),
+            "mejora_vs_persistencia_h1": float(
+                s[(s.h == 1) & (s.modelo == piv.index[0])].mejora_vs_persistencia_pct.iloc[0]
+            ),
             "reparto_mejor_h1": reparto1,
             "reparto_mejor_h4": reparto4,
             "cobertura_h1": cob.to_dict("index") if cob is not None else {},
@@ -516,9 +568,13 @@ def main(argv=None):
         dp = fig_pronostico(d, raiz, paneles, fig / "mod_pronostico_mapa.png", fig / "mod_pronostico_dpto.png")
         dp.to_csv(out / "pronostico_departamento_2026.csv", index=False)
         res["pronostico_top_s01"] = (
-            dp[dp.h == 1].sort_values("yhat", ascending=False).head(15)[
+            dp[dp.h == 1]
+            .sort_values("yhat", ascending=False)
+            .head(15)[
                 ["departamento", "yhat", "lo80", "hi80", "lo95", "hi95", "casos_esperados", "casos_lo95", "casos_hi95"]
-            ].round(2).to_dict("records")
+            ]
+            .round(2)
+            .to_dict("records")
         )
     fig_gtwr_car(carpeta, raiz, fig / "mod_gtwr_car.png")
     pm = d[(d.modelo == "ensamble") & (d.esquema == "pronostico") & (d.nivel == "municipio")]
@@ -526,7 +582,11 @@ def main(argv=None):
         pm.assign(casos_esperados=pm.yhat * pm.pob / 1e5).to_csv(out / "pronostico_municipio_2026.csv", index=False)
     res["diagnosticos"] = dg.round(3).to_dict("records")
     (out / "resumen.json").write_text(json.dumps(res, indent=1, default=float, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps({k: v for k, v in res.items() if k != "diagnosticos"}, indent=1, default=float, ensure_ascii=False)[:4000])
+    print(
+        json.dumps({k: v for k, v in res.items() if k != "diagnosticos"}, indent=1, default=float, ensure_ascii=False)[
+            :4000
+        ]
+    )
 
 
 if __name__ == "__main__":

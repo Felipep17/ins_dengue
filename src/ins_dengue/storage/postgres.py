@@ -49,11 +49,14 @@ def comments(t: Table, schema: str = SCHEMA) -> list[tuple[str, tuple]]:
 
 def load_table(conn, t: Table, source: Path, batch_rows: int = 200_000, schema: str = SCHEMA) -> int:
     """Carga un Parquet (o carpeta de Parquet) con COPY en lotes; la geometría va como WKB → PostGIS."""
+    from psycopg import sql as psql
+
     with conn.cursor() as cur:
         cur.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
         cur.execute(ddl(t, schema))
-        for sql, args in comments(t, schema):
-            cur.execute(sql, args)
+        for q, args in comments(t, schema):
+            # COMMENT ON no admite parámetros del servidor ($1): el texto va como literal escapado por psycopg.
+            cur.execute(psql.SQL(q.replace("%s", "{}")).format(*(psql.Literal(a) for a in args)))
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial;") if any(c.dtype == "GEOMETRY" for c in t.columns) else None
     src = str(source).replace("\\", "/")

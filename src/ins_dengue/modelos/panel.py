@@ -162,7 +162,9 @@ def _derivadas(base: pd.DataFrame, vec: dict[str, list[str]]) -> pd.DataFrame:
     base["y_4s"] = g.transform(lambda s: s.rolling(4, min_periods=1).mean())
     base["y_52s"] = g.transform(lambda s: s.rolling(52, min_periods=4).mean())
     base["y_vec"] = _mean_vecinos(base, vec, "y")
-    base["y_vec_4s"] = base.groupby("unidad", sort=False)["y_vec"].transform(lambda s: s.rolling(4, min_periods=1).mean())
+    base["y_vec_4s"] = base.groupby("unidad", sort=False)["y_vec"].transform(
+        lambda s: s.rolling(4, min_periods=1).mean()
+    )
     base["log_pob"] = np.log(base["pob"].clip(lower=1))
     base["log_dens"] = np.log(base["densidad"].clip(lower=1e-3))
     return base
@@ -189,7 +191,9 @@ def construir_panel(data_root: Path, nivel: str, semilla: int = 2026, zonas: int
         unidades["region"] = unidades["cod_dpto"]
         vec = vec_m
     elif nivel == "departamento":
-        clima = _wavg(b, CLIMA + CANALES_LSTM + ["prop_urbana", "nbi_total", "lon", "lat"], "pob", ["cod_dpto", "id_tiempo"])
+        clima = _wavg(
+            b, CLIMA + CANALES_LSTM + ["prop_urbana", "nbi_total", "lon", "lat"], "pob", ["cod_dpto", "id_tiempo"]
+        )
         enso = b.groupby("id_tiempo", as_index=False)[["nino34_ssta_12s", "oni", "epi_year", "epi_week"]].first()
         area = mun.groupby("cod_dpto", as_index=False)["area_km2"].sum()
         base = dpt.merge(clima, on=["cod_dpto", "id_tiempo"]).merge(enso, on="id_tiempo").merge(area, on="cod_dpto")

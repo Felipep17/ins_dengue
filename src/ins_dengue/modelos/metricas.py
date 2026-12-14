@@ -48,13 +48,16 @@ class Conformal:
         for a in self.niveles:
             q = np.array(self.q[a])
             z = np.log1p(yhat)
-            tag = int(round(a * 100))
+            tag = round(a * 100)
             out[f"lo{tag}"] = np.maximum(np.expm1(z + q[b, 0]), 0)
             out[f"hi{tag}"] = np.expm1(z + q[b, 1])
         return pd.DataFrame(out)
 
     def a_dict(self) -> dict:
-        return {"cortes": self.cortes.tolist(), "q": {str(a): [list(map(float, x)) for x in v] for a, v in self.q.items()}}
+        return {
+            "cortes": self.cortes.tolist(),
+            "q": {str(a): [list(map(float, x)) for x in v] for a, v in self.q.items()},
+        }
 
 
 def cobertura(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, casos: np.ndarray) -> float:

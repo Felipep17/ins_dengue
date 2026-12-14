@@ -48,6 +48,7 @@ ORDEN = [
     "mlp",
     "lstm",
     "lightgbm_lonlat",
+    "pls2",
 ]
 PESADOS = {"lstm": 4, "mlp": 3, "random_forest": 2, "xgboost": 2, "lightgbm": 2, "lightgbm_lonlat": 2}
 
@@ -116,6 +117,7 @@ def registro():
         "random_forest": ml.RandomForest,
         "mlp": ml.MLP,
         "lstm": ml.LSTM,
+        "pls2": ml.PLS2,
     }
 
 
@@ -245,7 +247,9 @@ def correr_trabajo(raiz: str, carpeta: str, nivel: str, modelo: str, h: int, hil
                 params["rondas"] = int(study.best_trial.user_attrs["rondas"] * 1.1) + 1
         meta["optuna"] = [{"valor": t.value, **t.params} for t in study.trials]
     if not fparams.exists():
-        fparams.write_text(json.dumps({"params": params, "optuna": meta.get("optuna", [])}, default=float), encoding="utf-8")
+        fparams.write_text(
+            json.dumps({"params": params, "optuna": meta.get("optuna", [])}, default=float), encoding="utf-8"
+        )
     meta["params"] = params
     log.info("%s %s h=%d: parámetros %s (%.0f s)", nivel, modelo, h, params, time.time() - t0)
 
@@ -298,6 +302,7 @@ def correr_trabajo(raiz: str, carpeta: str, nivel: str, modelo: str, h: int, hil
                 te = tab[(tab.anio == Y) & (tab.zona == zz)]
                 if te.empty:
                     continue
+
                 def _llto(ent=ent, te=te):
                     p = M(ctx).ajustar(ent, params).predecir(te)
                     return _filas(te, p, "llto", modelo, conf.intervalos(p))
@@ -333,7 +338,9 @@ def correr_trabajo(raiz: str, carpeta: str, nivel: str, modelo: str, h: int, hil
         log.warning("%s: explicabilidad falló: %r", destino.stem, e)
         meta["explicabilidad_error"] = repr(e)
     meta["segundos"] = round(time.time() - t0, 1)
-    (carpeta / "partes" / f"{destino.stem}.json").write_text(json.dumps(meta, default=float, indent=1), encoding="utf-8")
+    (carpeta / "partes" / f"{destino.stem}.json").write_text(
+        json.dumps(meta, default=float, indent=1), encoding="utf-8"
+    )
     log.info("%s listo en %.0f s", destino.stem, meta["segundos"])
     return {"trabajo": destino.stem, "estado": "ok", "segundos": meta["segundos"], "mape_ajuste": meta["mape_ajuste"]}
 
@@ -487,7 +494,10 @@ def main(argv=None) -> None:
     log.info("%d trabajos · %d en paralelo × %d hilos", len(trabajos), trab, hilos)
     estado = []
     with ProcessPoolExecutor(max_workers=trab) as ex:
-        fut = {ex.submit(correr_trabajo, str(raiz), str(carpeta), n, m, h, hilos, a.rapido): (n, m, h) for n, m, h in trabajos}
+        fut = {
+            ex.submit(correr_trabajo, str(raiz), str(carpeta), n, m, h, hilos, a.rapido): (n, m, h)
+            for n, m, h in trabajos
+        }
         for f in as_completed(fut):
             n, m, h = fut[f]
             try:

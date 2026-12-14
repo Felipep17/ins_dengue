@@ -30,6 +30,7 @@ modelos:
   xgboost: {trials: 15, rondas_max: 1200}
   random_forest: {trials: 8, arboles: 300, submuestra_municipio: 0.15}
   mlp: {trials: 8, epocas_max: 40}
+  pls2: {trials: 15}
   lstm: {trials: 6, epocas_max: 12, ventana: 12, submuestra_municipio: 250000}
 
 # Submuestra de filas de entrenamiento para Optuna en el nivel municipal (los modelos finales usan todo).
