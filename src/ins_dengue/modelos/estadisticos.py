@@ -224,7 +224,7 @@ class TipoINLA(Modelo):
         A = self.lat.disenio(df, self.lat.esc)
         out = []
         for (x, cf, s2, _), w in zip(self.fits, self.pesos, strict=True):
-            k = max(1, int(round(n * w)))
+            k = max(1, round(n * w))
             L = np.tril(cf[0])
             eps = rng.standard_normal((len(x), k))
             dx = sla.solve_triangular(L.T, eps, lower=False, check_finite=False)
@@ -253,7 +253,10 @@ class TipoINLA(Modelo):
         tabs = [self.lat.coeficientes(x, cf) for x, cf, _, _ in self.fits]
         w = self.pesos
         b = sum(wi * t["beta"].to_numpy() for wi, t in zip(w, tabs, strict=True))
-        var = sum(wi * (t["ee"].to_numpy() ** 2 + t["beta"].to_numpy() ** 2) for wi, t in zip(w, tabs, strict=True)) - b**2
+        var = (
+            sum(wi * (t["ee"].to_numpy() ** 2 + t["beta"].to_numpy() ** 2) for wi, t in zip(w, tabs, strict=True))
+            - b**2
+        )
         se = np.sqrt(np.clip(var, 0, None))
         t = tabs[0].copy()
         t["beta"], t["ee"] = b, se
@@ -425,12 +428,20 @@ class TSIR(Modelo):
         logI = origen["logI"].to_numpy().copy()
         c52 = origen["c52"].to_numpy().copy()
         pob = origen["pob"].to_numpy()
-        cap = np.array([2 * self.max_hist.get(k, np.expm1(li) * 4 + 10) for k, li in zip(origen["dpto"], logI, strict=True)])
+        cap = np.array(
+            [2 * self.max_hist.get(k, np.expm1(li) * 4 + 10) for k, li in zip(origen["dpto"], logI, strict=True)]
+        )
         t0 = origen["id_origen"].to_numpy()
         for step in range(1, h + 1):
             _, sem = _sem(self.ctx, t0 + step)
             fs = np.clip(1 - self.kappa * c52 / pob, 0.01, 1)
-            eta = a_d + self._armonicos(sem) @ b[nd : nd + 4] + b[nd + 4] * logI + b[nd + 5] * np.log(fs) + cl @ b[nd + 6 :]
+            eta = (
+                a_d
+                + self._armonicos(sem) @ b[nd : nd + 4]
+                + b[nd + 4] * logI
+                + b[nd + 5] * np.log(fs)
+                + cl @ b[nd + 6 :]
+            )
             I = np.minimum(np.expm1(eta), cap)
             c52 = c52 + I - c52 / 52
             logI = np.log1p(I)
@@ -461,7 +472,11 @@ class TSIR(Modelo):
             b["pob_d"] = b.groupby(["cod_dpto", "id_tiempo"])["pob"].transform("sum")
             b["share"] = (b.cL + self.k2 * b.pob / b.pob_d) / (b.cLd + self.k2)
             m = df.merge(ctx.panel.unidades[["unidad", "cod_dpto"]], on="unidad", how="left")
-            m = m.merge(b[["unidad", "id_tiempo", "share"]].rename(columns={"id_tiempo": "id_origen"}), on=["unidad", "id_origen"], how="left")
+            m = m.merge(
+                b[["unidad", "id_tiempo", "share"]].rename(columns={"id_tiempo": "id_origen"}),
+                on=["unidad", "id_origen"],
+                how="left",
+            )
             m = m.merge(dp.rename(columns={"dpto": "cod_dpto"}), on=["cod_dpto", "id_origen"], how="left")
             casos = (m["casos_pred"] * m["share"]).to_numpy()
         pob = df["pob"].to_numpy()

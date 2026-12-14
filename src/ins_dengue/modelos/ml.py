@@ -295,8 +295,8 @@ class LSTM(Modelo):
     rama densa con lo estático y la semana objetivo."""
 
     nombre, familia = "lstm", "Aprendizaje profundo"
-    CANALES = ["z", "z_vec", *CANALES_LSTM]
-    ESTAT = [*ESTATICAS, "sen_obj", "cos_obj"]
+    CANALES = ("z", "z_vec", *CANALES_LSTM)
+    ESTAT = (*ESTATICAS, "sen_obj", "cos_obj")
 
     def espacio(self, trial):
         return {
@@ -364,7 +364,9 @@ class LSTM(Modelo):
                 super().__init__()
                 s.rnn = torch.nn.LSTM(C, H, batch_first=True)
                 s.est = torch.nn.Sequential(torch.nn.Linear(ns, 16), torch.nn.ReLU())
-                s.cab = torch.nn.Sequential(torch.nn.Dropout(drop), torch.nn.Linear(H + 16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 1))
+                s.cab = torch.nn.Sequential(
+                    torch.nn.Dropout(drop), torch.nn.Linear(H + 16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 1)
+                )
 
             def forward(s, w, e):
                 _, (hN, _) = s.rnn(w)
@@ -387,7 +389,9 @@ class LSTM(Modelo):
         def ev():
             return mape(va["y"].to_numpy(), self.predecir(va), va["casos"].to_numpy())[0]
 
-        self.net = _entrenar(torch, net, lotes, ev, params["lr"], params["wd"], int(cfg["epocas_max"]), params["perdida"], 3)
+        self.net = _entrenar(
+            torch, net, lotes, ev, params["lr"], params["wd"], int(cfg["epocas_max"]), params["perdida"], 3
+        )
         return self
 
     def predecir(self, df, perm_canal=None, rng=None):
@@ -448,7 +452,7 @@ class PLS2(Modelo):
     def explicar(self):
         # VIP (importancia de la variable en la proyección; Wold et al. 2001) y coeficientes por horizonte.
         T, W, Q = self.m.x_scores_, self.m.x_weights_, self.m.y_loadings_
-        p, a = W.shape
+        p, _a = W.shape
         ss = np.sum(T**2, axis=0) * np.sum(Q**2, axis=0)
         wn = (W / np.linalg.norm(W, axis=0)) ** 2
         vip = np.sqrt(p * (wn @ ss) / ss.sum())
