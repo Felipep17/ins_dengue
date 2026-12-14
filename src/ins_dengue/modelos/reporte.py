@@ -35,6 +35,7 @@ NOMBRES = {
     "random_forest": "Random Forest",
     "mlp": "MLP",
     "lstm": "LSTM",
+    "pls2": "PLS2 (4 horizontes)",
     "ensamble": "Ensamble (top 3)",
 }
 GRIS = "#9AA0A6"

@@ -400,3 +400,61 @@ class LSTM(Modelo):
                 out.append(self.net(W, E).squeeze(-1).numpy())
         o = np.concatenate(out)
         return np.exp(o) if self.poi else de_z(o)
+
+
+class PLS2(Modelo):
+    """Mínimos cuadrados parciales con respuesta múltiple (PLS2; Wold et al. 2001): un solo modelo predice
+    z = log1p(tasa EB) en O+1, …, O+4 a la vez a partir de los predictores en O, y se usa la columna del
+    horizonte evaluado. Para no filtrar el futuro, solo entran filas cuyos cuatro objetivos caen en los años de
+    entrenamiento. Optuna elige el número de componentes."""
+
+    nombre, familia = "pls2", "Estadístico multivariado"
+    HS = (1, 2, 3, 4)
+
+    def espacio(self, trial):
+        return {"componentes": trial.suggest_int("componentes", 2, 20)}
+
+    def _Y(self, df: pd.DataFrame) -> pd.DataFrame:
+        b = self.ctx.panel.base[["unidad", "id_tiempo", "y", "epi_year"]]
+        out = df[["unidad", "id_origen"]].reset_index(drop=True)
+        for k in self.HS:
+            m = b.rename(columns={"y": f"y{k}", "epi_year": f"a{k}"})
+            m = m.assign(id_origen=m["id_tiempo"] - k).drop(columns="id_tiempo")
+            out = out.merge(m, on=["unidad", "id_origen"], how="left")
+        return out
+
+    def ajustar(self, tr, params, val=None):
+        from sklearn.cross_decomposition import PLSRegression
+
+        anios = set(tr["anio"].unique())
+        Y = self._Y(tr)
+        ok = np.ones(len(tr), bool)
+        for k in self.HS:
+            ok &= Y[f"y{k}"].notna().to_numpy() & Y[f"a{k}"].isin(anios).to_numpy()
+        tr2 = tr[ok]
+        Yz = np.column_stack([z_de(Y.loc[ok, f"y{k}"].to_numpy()) for k in self.HS])
+        self.esc = Escalador(FEATURES).ajustar(tr2)
+        X = self.esc.transformar(tr2)
+        self.my, self.sy = Yz.mean(0), Yz.std(0) + 1e-9
+        nc = int(min(params["componentes"], X.shape[1]))
+        self.m = PLSRegression(n_components=nc, scale=False).fit(X, (Yz - self.my) / self.sy)
+        self.col = self.HS.index(self.ctx.h)
+        return self
+
+    def predecir(self, df):
+        p = self.m.predict(self.esc.transformar(df)) * self.sy + self.my
+        return de_z(p[:, self.col])
+
+    def explicar(self):
+        # VIP (importancia de la variable en la proyección; Wold et al. 2001) y coeficientes por horizonte.
+        T, W, Q = self.m.x_scores_, self.m.x_weights_, self.m.y_loadings_
+        p, a = W.shape
+        ss = np.sum(T**2, axis=0) * np.sum(Q**2, axis=0)
+        wn = (W / np.linalg.norm(W, axis=0)) ** 2
+        vip = np.sqrt(p * (wn @ ss) / ss.sum())
+        coef = np.asarray(self.m.coef_)
+        coef = coef.T if coef.shape[0] != p else coef
+        tab = pd.DataFrame({"variable": FEATURES, "vip": vip})
+        for j, k in enumerate(self.HS):
+            tab[f"coef_h{k}"] = coef[:, j]
+        return {"vip": tab}

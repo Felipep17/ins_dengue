@@ -48,6 +48,7 @@ ORDEN = [
     "mlp",
     "lstm",
     "lightgbm_lonlat",
+    "pls2",
 ]
 PESADOS = {"lstm": 4, "mlp": 3, "random_forest": 2, "xgboost": 2, "lightgbm": 2, "lightgbm_lonlat": 2}
 
@@ -116,6 +117,7 @@ def registro():
         "random_forest": ml.RandomForest,
         "mlp": ml.MLP,
         "lstm": ml.LSTM,
+        "pls2": ml.PLS2,
     }
 
 
