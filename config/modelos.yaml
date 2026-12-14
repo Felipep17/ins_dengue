@@ -1,0 +1,37 @@
+# Experimento de pronóstico de dengue (EpiModelling Hub INS 2026).
+# Objetivo: tasa de incidencia por Bayes empírico (Marshall 1991) por 100 000 hab., en la semana T = O + h.
+# Todo lo que cambie un resultado está aquí; su hash queda en el manifiesto de cada corrida.
+
+semilla: 2026
+objetivo: tasa_eb_100k          # tasa EB global por semana (municipio: abt/eb.py; departamento: el mismo estimador entre departamentos)
+niveles: [departamento, municipio]
+horizontes: [1, 2, 3, 4]
+
+validacion:
+  ajuste: {entrena_hasta: 2020, valida: 2021}      # Optuna (TPE) minimiza el MAPE de 2021; la prueba nunca informa la elección
+  origen_expansivo: [2022, 2023, 2024, 2025]       # cada año se pronostica con lo anterior (Tashman 2000)
+  llto: {zonas: 5, anios: [2022, 2023, 2024, 2025], horizontes: [1]}   # Meyer et al. 2018: fuera la zona y el año evaluados
+  metrica: mape                                     # media |y − ŷ| / y en semanas con ≥ 1 caso; se informa n
+
+intervalos: {niveles: [0.80, 0.95], tramos: 5}      # conformales Mondrian por quintil de la predicción (residuos log1p de 2021)
+
+pronostico: {origen_anio: 2025, semanas: [1, 2, 3, 4]}   # 2026-S01…S04
+
+ensamble: {top: 3}                                   # mediana de los 3 mejores según el MAPE de 2021
+
+modelos:
+  climatologia: {}
+  persistencia: {}
+  glmm_car_rw2: {trials: 25}
+  inla: {trials: 40, bma_top: 3, muestras: 400}
+  gtwr: {trials: 15, variables: [y_o0, y_4s, y_vec_o0, precip_acum_8s, temp_media_8s, hr_min_8s, nino34_ssta_12s]}
+  tsir: {trials: 15}
+  lightgbm: {trials: 20, rondas_max: 1500}
+  xgboost: {trials: 15, rondas_max: 1200}
+  random_forest: {trials: 8, arboles: 300, submuestra_municipio: 0.15}
+  mlp: {trials: 8, epocas_max: 40}
+  lstm: {trials: 6, epocas_max: 12, ventana: 12, submuestra_municipio: 250000}
+
+# Submuestra de filas de entrenamiento para Optuna en el nivel municipal (los modelos finales usan todo).
+optuna_submuestra_municipio: 300000
+explicabilidad: {shap_muestra: 4000, permutacion_repeticiones: 3}
