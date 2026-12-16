@@ -17,3 +17,6 @@ logs/
 *.log
 .DS_Store
 Thumbs.db
+# modelos entrenados y copias del repo
+*.joblib
+*.bundle

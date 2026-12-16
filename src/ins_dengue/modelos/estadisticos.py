@@ -38,6 +38,8 @@ def _rw2_ciclico(n: int = NW) -> np.ndarray:
 class _Latente:
     """Estructura compartida por el GLMM y el tipo INLA."""
 
+    _no_guardar = ("AtA",)  # solo sirve para ajustar; no va en el .joblib
+
     def __init__(self, ctx: Contexto):
         self.ctx = ctx
         uni = ctx.panel.unidades
@@ -361,6 +363,7 @@ def series_dpto(ctx: Contexto, excluir: set[str] | None = None) -> pd.DataFrame:
 
 class TSIR(Modelo):
     nombre, familia = "tsir", "Mecanístico (compartimental)"
+    _no_guardar = ("serie",)  # predecir rehace la serie desde el panel
 
     def espacio(self, trial):
         p = {"kappa": trial.suggest_float("kappa", 1.0, 60.0, log=True)}
