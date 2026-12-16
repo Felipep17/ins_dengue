@@ -320,6 +320,28 @@ def correr_trabajo(raiz: str, carpeta: str, nivel: str, modelo: str, h: int, hil
     tmp = destino.with_suffix(".tmp")
     out.to_parquet(tmp, index=False)
     os.replace(tmp, destino)
+    try:  # modelo final (el del pronóstico) en .joblib; si falla, se rehace con ins_dengue.modelos.persistencia
+        from ins_dengue.modelos.persistencia import guardar_modelo, ruta_modelo
+
+        guardar_modelo(
+            mf,
+            ruta_modelo(carpeta, nivel, modelo, h),
+            nivel=nivel,
+            nombre=modelo,
+            h=h,
+            params=params,
+            conformal=meta["conformal"],
+            entrenado_hasta=int(cfg["pronostico"]["origen_anio"]),
+            cfg=cfg,
+            hilos=hilos,
+            semilla=semilla,
+            corrida=carpeta.name,
+            config_hash=cargar_cfg(raiz)[1],
+            origen="corrida",
+        )
+    except Exception as e:
+        log.warning("%s: no se pudo guardar el .joblib: %r", destino.stem, e)
+        meta["joblib_error"] = repr(e)
     try:
         # Explicabilidad
         expl = mf.explicar() if hasattr(mf, "explicar") else {}

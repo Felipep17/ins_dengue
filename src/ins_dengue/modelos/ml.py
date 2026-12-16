@@ -241,26 +241,9 @@ class MLP(Modelo):
         self.p = params
         tr2, va = _separar_parada(tr, val)
         self.esc = Escalador(FEATURES).ajustar(tr2)
-        p = len(FEATURES)
-        net = torch.nn.Sequential(
-            torch.nn.Linear(p, params["h1"]),
-            torch.nn.ReLU(),
-            torch.nn.Dropout(params["dropout"]),
-            torch.nn.Linear(params["h1"], params["h2"]),
-            torch.nn.ReLU(),
-            torch.nn.Dropout(params["dropout"]),
-            torch.nn.Linear(params["h2"], 1),
-        )
+        from ins_dengue.modelos.redes import RedMLP
 
-        class _N(torch.nn.Module):
-            def __init__(s, f):
-                super().__init__()
-                s.f = f
-
-            def forward(s, x):
-                return s.f(x)
-
-        net = _N(net)
+        net = RedMLP(len(FEATURES), params["h1"], params["h2"], params["dropout"])
         self.poi = params["perdida"] == "poisson"
         X = torch.tensor(self.esc.transformar(tr2), dtype=torch.float32)
         y = torch.tensor(tr2["y"].to_numpy() if self.poi else z_de(tr2["y"]), dtype=torch.float32)
@@ -307,25 +290,37 @@ class LSTM(Modelo):
             "wd": trial.suggest_float("wd", 1e-6, 1e-3, log=True),
         }
 
+    # Las series (unidades × semanas × canales) se rehacen desde el panel al cargar: no van en el .joblib.
+    _no_guardar = ("_S_raw", "_S")
+
+    def _series_crudas(self) -> np.ndarray:
+        b = self.ctx.panel.base
+        uni = self.ctx.panel.unidades.unidad.tolist()
+        self.uid = {u: i for i, u in enumerate(uni)}
+        T = int(b.id_tiempo.max()) + 1
+        S = np.full((len(uni), T, len(self.CANALES)), np.nan, dtype=np.float32)
+        ui = b.unidad.map(self.uid).to_numpy()
+        ti = b.id_tiempo.to_numpy()
+        vals = np.column_stack([np.log1p(b.y), np.log1p(b.y_vec.fillna(b.y)), *(b[c] for c in CANALES_LSTM)])
+        S[ui, ti] = vals
+        # huecos: arrastre hacia adelante por unidad y canal
+        for c in range(S.shape[2]):
+            x = S[:, :, c]
+            mask = np.isnan(x)
+            idx = np.where(~mask, np.arange(x.shape[1]), 0)
+            np.maximum.accumulate(idx, axis=1, out=idx)
+            S[:, :, c] = np.nan_to_num(x[np.arange(x.shape[0])[:, None], idx])
+        return S
+
+    def rehidratar(self) -> None:
+        """Tras cargar: series desde el panel del contexto, normalizadas con la media y DE del entrenamiento."""
+        self._S_raw = self._series_crudas()
+        self._S = (self._S_raw - self.mu_s) / self.sd_s
+
     def _tensor_series(self, anios_ent):
         b = self.ctx.panel.base
         if getattr(self, "_S", None) is None:
-            uni = self.ctx.panel.unidades.unidad.tolist()
-            self.uid = {u: i for i, u in enumerate(uni)}
-            T = int(b.id_tiempo.max()) + 1
-            S = np.full((len(uni), T, len(self.CANALES)), np.nan, dtype=np.float32)
-            ui = b.unidad.map(self.uid).to_numpy()
-            ti = b.id_tiempo.to_numpy()
-            vals = np.column_stack([np.log1p(b.y), np.log1p(b.y_vec.fillna(b.y)), *(b[c] for c in CANALES_LSTM)])
-            S[ui, ti] = vals
-            # huecos: arrastre hacia adelante por unidad y canal
-            for c in range(S.shape[2]):
-                x = S[:, :, c]
-                mask = np.isnan(x)
-                idx = np.where(~mask, np.arange(x.shape[1]), 0)
-                np.maximum.accumulate(idx, axis=1, out=idx)
-                S[:, :, c] = np.nan_to_num(x[np.arange(x.shape[0])[:, None], idx])
-            self._S_raw = S
+            self._S_raw = self._series_crudas()
         en = b.epi_year.isin(anios_ent).to_numpy()
         ui = b.unidad.map(self.uid).to_numpy()[en]
         ti = b.id_tiempo.to_numpy()[en]
@@ -356,23 +351,9 @@ class LSTM(Modelo):
         self._S = None
         self._tensor_series(set(tr2.anio.unique()))
         self.esc = Escalador(self.ESTAT).ajustar(tr2)
-        C, H, ns = len(self.CANALES), int(params["oculta"]), len(self.ESTAT)
-        drop = float(params["dropout"])
+        from ins_dengue.modelos.redes import RedLSTM
 
-        class Net(torch.nn.Module):
-            def __init__(s):
-                super().__init__()
-                s.rnn = torch.nn.LSTM(C, H, batch_first=True)
-                s.est = torch.nn.Sequential(torch.nn.Linear(ns, 16), torch.nn.ReLU())
-                s.cab = torch.nn.Sequential(
-                    torch.nn.Dropout(drop), torch.nn.Linear(H + 16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 1)
-                )
-
-            def forward(s, w, e):
-                _, (hN, _) = s.rnn(w)
-                return s.cab(torch.cat([hN[-1], s.est(e)], dim=1))
-
-        net = Net()
+        net = RedLSTM(len(self.CANALES), int(params["oculta"]), len(self.ESTAT), float(params["dropout"]))
         self.poi = params["perdida"] == "poisson"
         W, E = self._ventanas(tr2, torch)
         y = torch.tensor(tr2["y"].to_numpy() if self.poi else z_de(tr2["y"]), dtype=torch.float32)
